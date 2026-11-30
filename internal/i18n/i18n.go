@@ -61,9 +61,9 @@ var catalog = map[string]map[string]string{
 		"player.trouble":            "Video won't load?",
 		"player.modal_title":        "Playback problems",
 		"player.nocookie_text":      "YouTube sometimes asks you to sign in to prove you're not a bot. Sign-in doesn't work in the privacy-enhanced player (youtube-nocookie.com) we use by default. Switch to the regular YouTube player to sign in.",
-		"player.nocookie_effects":   "What changes: YouTube will set cookies, and watched videos will appear in your YouTube history and may affect your recommendations. The setting is stored in this browser only, and you can switch back here anytime.",
+		"player.nocookie_effects":   "What changes: YouTube will set cookies to recognize your signed-in session (your browser must also allow third-party cookies for this site). Watched videos will appear in your YouTube history and may affect your recommendations. The setting is stored in this browser only, and you can switch back here anytime.",
 		"player.switch_to_youtube":  "Switch to YouTube player",
-		"player.youtube_text":       "You're using the regular YouTube player: watched videos go to your YouTube history. You can switch back to the privacy-enhanced player (youtube-nocookie.com).",
+		"player.youtube_text":       "You're using the regular YouTube player (youtube.com). Watched videos go to your YouTube history and may affect your recommendations. If YouTube still asks you to sign in, allow third-party cookies or turn off tracking protection for this site. You can switch back to the privacy-enhanced player (youtube-nocookie.com) anytime.",
 		"player.switch_to_nocookie": "Switch back to private player",
 		"player.cancel":             "Cancel",
 
@@ -196,9 +196,9 @@ var catalog = map[string]map[string]string{
 		"player.trouble":            "Видео не загружается?",
 		"player.modal_title":        "Проблемы с воспроизведением",
 		"player.nocookie_text":      "YouTube иногда просит войти в аккаунт, чтобы подтвердить, что вы не бот. В приватном плеере (youtube-nocookie.com), который мы используем по умолчанию, вход не работает. Переключитесь на обычный плеер YouTube, чтобы войти.",
-		"player.nocookie_effects":   "Что изменится: YouTube сможет сохранять cookies, просмотренные видео попадут в вашу историю YouTube и могут влиять на рекомендации. Настройка хранится только в этом браузере, вернуть обратно можно здесь же.",
+		"player.nocookie_effects":   "Что изменится: YouTube сможет сохранять cookies, чтобы увидеть ваш вход в аккаунт (в браузере также должны быть разрешены сторонние cookies для этого сайта). Просмотренные видео попадут в вашу историю YouTube и могут влиять на рекомендации. Настройка хранится только в этом браузере, вернуть обратно можно здесь же.",
 		"player.switch_to_youtube":  "Переключить на YouTube",
-		"player.youtube_text":       "Сейчас используется обычный плеер YouTube: просмотренные видео попадают в вашу историю YouTube. Можно вернуться к приватному плееру (youtube-nocookie.com).",
+		"player.youtube_text":       "Сейчас используется обычный плеер YouTube (youtube.com): просмотренные видео попадают в вашу историю YouTube и могут влиять на рекомендации. Если YouTube всё ещё просит войти, разрешите сторонние cookies или отключите защиту от отслеживания для этого сайта. Вернуться к приватному плееру (youtube-nocookie.com) можно в любой момент.",
 		"player.switch_to_nocookie": "Вернуть приватный плеер",
 		"player.cancel":             "Отмена",
 

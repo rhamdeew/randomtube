@@ -198,3 +198,39 @@ Run a backup manually:
 ```bash
 docker compose exec cron /usr/local/bin/backup.sh
 ```
+
+## Troubleshooting: "Sign in to confirm that you're not a bot"
+
+By default, RandomTube embeds videos using `youtube-nocookie.com` (privacy-enhanced mode), where YouTube sign-in is disabled. If YouTube shows *"Sign in to confirm that you're not a bot"*:
+
+1. Sign in to [youtube.com](https://www.youtube.com) in another browser tab.
+2. On RandomTube, click **"Video won't load?"** below the player and click **"Switch to YouTube player"** (switches the embed to `youtube.com`).
+
+The switch is stored in this browser only. On `youtube.com`, YouTube can use cookies for your signed-in session, and watched videos are added to your YouTube history and may affect recommendations.
+
+If the message still appears after switching, your browser is blocking third-party `youtube.com` cookies inside the embedded player:
+
+### Chrome
+
+1. Click the **Eye icon** (or the **Tune / Site information** icon) on the left side of the address bar.
+2. Select **Third-party cookies** and allow them for the RandomTube site, then reload the page.
+
+### Firefox
+
+1. Click the **Shield icon** on the left side of the address bar.
+2. Toggle **Enhanced Tracking Protection** to **OFF** for the RandomTube site (the page will reload automatically).
+
+### Safari (via Web Inspector)
+
+Safari blocks cross-site cookies globally (*Settings → Privacy → Prevent cross-site tracking*) and does not provide a per-site UI toggle. To grant `youtube.com` cookie access on RandomTube only using the Storage Access API:
+
+1. Enable Web Inspector if needed (*Safari → Settings → Advanced → Show features for web developers*).
+2. **Right-click directly inside the YouTube video player** and select **Inspect Element** (this sets the Web Inspector Console context to the `youtube.com/embed/...` iframe instead of `Main Frame`).
+3. Paste the following snippet into the Console and press **Enter**:
+
+```js
+window.addEventListener('click', () => document.requestStorageAccess().then(() => location.reload(), console.error), { once: true })
+```
+
+4. **Click anywhere inside the video player** and click **Allow** when Safari asks to let `youtube.com` use cookies and website data while browsing RandomTube.
+
