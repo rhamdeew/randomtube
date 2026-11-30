@@ -8,6 +8,7 @@ import (
 type ImportJob struct {
 	ID         int64
 	URL        string
+	Title      string
 	CategoryID sql.NullInt64
 	Status     string
 	Total      int
@@ -37,9 +38,9 @@ func CreateImportJob(db *sql.DB, url string, categoryID *int64) (int64, error) {
 func GetImportJob(db *sql.DB, id int64) (*ImportJob, error) {
 	var j ImportJob
 	err := db.QueryRow(
-		`SELECT id, url, category_id, status, total, imported, error, created_at, updated_at
+		`SELECT id, url, title, category_id, status, total, imported, error, created_at, updated_at
 		 FROM import_jobs WHERE id = ?`, id,
-	).Scan(&j.ID, &j.URL, &j.CategoryID, &j.Status, &j.Total, &j.Imported,
+	).Scan(&j.ID, &j.URL, &j.Title, &j.CategoryID, &j.Status, &j.Total, &j.Imported,
 		&j.Error, &j.CreatedAt, &j.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -49,7 +50,7 @@ func GetImportJob(db *sql.DB, id int64) (*ImportJob, error) {
 
 func ListImportJobs(db *sql.DB) ([]ImportJob, error) {
 	rows, err := db.Query(
-		`SELECT id, url, category_id, status, total, imported, error, created_at, updated_at
+		`SELECT id, url, title, category_id, status, total, imported, error, created_at, updated_at
 		 FROM import_jobs ORDER BY id DESC LIMIT 50`,
 	)
 	if err != nil {
@@ -60,13 +61,21 @@ func ListImportJobs(db *sql.DB) ([]ImportJob, error) {
 	var jobs []ImportJob
 	for rows.Next() {
 		var j ImportJob
-		if err := rows.Scan(&j.ID, &j.URL, &j.CategoryID, &j.Status, &j.Total,
+		if err := rows.Scan(&j.ID, &j.URL, &j.Title, &j.CategoryID, &j.Status, &j.Total,
 			&j.Imported, &j.Error, &j.CreatedAt, &j.UpdatedAt); err != nil {
 			return nil, err
 		}
 		jobs = append(jobs, j)
 	}
 	return jobs, rows.Err()
+}
+
+func UpdateImportJobTitle(db *sql.DB, id int64, title string) error {
+	_, err := db.Exec(
+		`UPDATE import_jobs SET title = ?, updated_at = datetime('now') WHERE id = ?`,
+		title, id,
+	)
+	return err
 }
 
 func UpdateImportJobProgress(db *sql.DB, id int64, total, imported int) error {
@@ -91,7 +100,7 @@ func FinishImportJob(db *sql.DB, id int64, errMsg string) error {
 
 func SetImportJobRunning(db *sql.DB, id int64) error {
 	_, err := db.Exec(
-		`UPDATE import_jobs SET status = 'running', updated_at = datetime('now') WHERE id = ?`, id,
+		`UPDATE import_jobs SET status = 'running', total = 0, imported = 0, error = '', updated_at = datetime('now') WHERE id = ?`, id,
 	)
 	return err
 }

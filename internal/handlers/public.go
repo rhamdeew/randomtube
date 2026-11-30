@@ -327,11 +327,13 @@ func (h *PublicHandler) AddJobStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id":       job.ID,
-		"status":   job.Status,
-		"total":    job.Total,
-		"imported": job.Imported,
-		"error":    job.Error,
+		"id":         job.ID,
+		"title":      job.Title,
+		"status":     job.Status,
+		"total":      job.Total,
+		"imported":   job.Imported,
+		"error":      job.Error,
+		"updated_at": job.UpdatedAt,
 	})
 }
 

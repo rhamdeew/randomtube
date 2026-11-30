@@ -39,11 +39,12 @@
         <h2 class="subtitle">{{t $.Lang "admin.dashboard.recent_jobs"}}</h2>
         {{if .Jobs}}
         <table class="table is-fullwidth is-striped">
-            <thead><tr><th>#</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.dashboard.progress"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th></tr></thead>
+            <thead><tr><th>#</th><th>{{t $.Lang "admin.import.job_title"}}</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.dashboard.progress"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th><th>{{t $.Lang "admin.import.updated_at"}}</th></tr></thead>
             <tbody>
             {{range .Jobs}}
             <tr>
                 <td>{{.ID}}</td>
+                <td class="is-size-7" title="{{.Title}}">{{if .Title}}{{truncate .Title 40}}{{else}}—{{end}}</td>
                 <td class="is-size-7" title="{{.URL}}">{{truncate .URL 60}}</td>
                 <td>
                     {{if eq .Status "done"}}<span class="tag is-success">done</span>
@@ -54,6 +55,7 @@
                 <td>{{.Imported}}{{if .Total}} / {{.Total}}{{end}}</td>
                 <td class="is-size-7 has-text-danger">{{.Error}}</td>
                 <td class="is-size-7">{{.CreatedAt}}</td>
+                <td class="is-size-7">{{.UpdatedAt}}</td>
             </tr>
             {{end}}
             </tbody>

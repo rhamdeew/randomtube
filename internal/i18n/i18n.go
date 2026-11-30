@@ -123,7 +123,10 @@ var catalog = map[string]map[string]string{
 		"admin.import.no_category":    "No category",
 		"admin.import.submit":         "Start import",
 		"admin.import.history":        "Import history",
+		"admin.import.job_title":      "Title",
 		"admin.import.imported":       "Imported",
+		"admin.import.updated_at":     "Updated",
+		"admin.import.rerun":          "Re-run",
 		"admin.import.none":           "No imports yet.",
 
 		"admin.video_edit.title":               "Edit video",
@@ -255,7 +258,10 @@ var catalog = map[string]map[string]string{
 		"admin.import.no_category":    "Без категории",
 		"admin.import.submit":         "Начать импорт",
 		"admin.import.history":        "История импортов",
+		"admin.import.job_title":      "Название",
 		"admin.import.imported":       "Импортировано",
+		"admin.import.updated_at":     "Обновлено",
+		"admin.import.rerun":          "Повторить",
 		"admin.import.none":           "Импортов ещё не было.",
 
 		"admin.video_edit.title":               "Редактировать видео",

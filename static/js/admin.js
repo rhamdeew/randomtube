@@ -57,11 +57,11 @@
             fetch('/admin/import/job/' + jobID)
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
-                    if (data.status !== 'running') {
+                    if (data.status === 'done' || data.status === 'error') {
                         clearInterval(interval);
                         location.reload();
                     } else {
-                        el.textContent = 'running ' + data.imported;
+                        el.textContent = data.status + ' ' + data.imported;
                     }
                 })
                 .catch(function () { clearInterval(interval); });

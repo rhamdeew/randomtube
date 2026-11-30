@@ -2,7 +2,7 @@
 <h1 class="title">{{t .Lang "admin.import.title"}}</h1>
 
 <div class="columns">
-    <div class="column is-5">
+    <div class="column is-4">
         <div class="box">
             <p class="is-size-7 mb-3">
                 {{t .Lang "admin.import.description"}}<br>
@@ -34,25 +34,33 @@
             </form>
         </div>
     </div>
-    <div class="column is-7">
+    <div class="column is-8">
         <h2 class="subtitle">{{t .Lang "admin.import.history"}}</h2>
         {{if .Jobs}}
         <table class="table is-fullwidth is-striped is-size-7">
-            <thead><tr><th>#</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.import.imported"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th></tr></thead>
+            <thead><tr><th>#</th><th>{{t $.Lang "admin.import.job_title"}}</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.import.imported"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th><th>{{t $.Lang "admin.import.updated_at"}}</th><th></th></tr></thead>
             <tbody>
             {{range .Jobs}}
             <tr>
                 <td>{{.ID}}</td>
+                <td title="{{.Title}}">{{if .Title}}{{truncate .Title 40}}{{else}}—{{end}}</td>
                 <td title="{{.URL}}">{{truncate .URL 40}}</td>
                 <td>
                     {{if eq .Status "done"}}<span class="tag is-success">done</span>
                     {{else if eq .Status "running"}}<span class="tag is-warning" data-job="{{.ID}}">running</span>
+                    {{else if eq .Status "pending"}}<span class="tag is-warning" data-job="{{.ID}}">pending</span>
                     {{else if eq .Status "error"}}<span class="tag is-danger">error</span>
                     {{else}}<span class="tag">{{.Status}}</span>{{end}}
                 </td>
                 <td>{{.Imported}}{{if .Total}} / {{.Total}}{{end}}</td>
                 <td class="has-text-danger">{{.Error}}</td>
                 <td>{{.CreatedAt}}</td>
+                <td>{{.UpdatedAt}}</td>
+                <td>
+                    <form method="post" action="/admin/import/job/{{.ID}}/rerun">
+                        <button class="button is-small is-info is-light" type="submit" {{if eq .Status "running"}}disabled{{end}}>{{t $.Lang "admin.import.rerun"}}</button>
+                    </form>
+                </td>
             </tr>
             {{end}}
             </tbody>

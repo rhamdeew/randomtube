@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS video_reports (
 CREATE TABLE IF NOT EXISTS import_jobs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     url         TEXT NOT NULL,
+    title       TEXT NOT NULL DEFAULT '',
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     status      TEXT NOT NULL DEFAULT 'pending',
     total       INTEGER NOT NULL DEFAULT 0,

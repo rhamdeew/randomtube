@@ -91,12 +91,30 @@ func ParseURL(rawURL string) (*Source, error) {
 const maxMixItems = 500
 
 func (f *Fetcher) FetchAll(ctx context.Context, src *Source, onBatch func([]VideoItem)) (int, error) {
+	_, total, err := f.FetchAllWithTitle(ctx, src, onBatch)
+	return total, err
+}
+
+func (f *Fetcher) FetchAllWithTitle(ctx context.Context, src *Source, onBatch func([]VideoItem)) (string, int, error) {
 	if src.Type == SourcePlaylist {
+		isMix := strings.HasPrefix(src.ID, "RD")
 		maxItems := 0
-		if strings.HasPrefix(src.ID, "RD") {
+		var title string
+		if isMix {
 			maxItems = maxMixItems
+		} else {
+			title = f.fetchPlaylistTitle(ctx, src.ID)
 		}
-		total, err := f.fetchPlaylist(ctx, src.ID, maxItems, onBatch)
+
+		var firstVideoTitle string
+		wrappedOnBatch := func(batch []VideoItem) {
+			if firstVideoTitle == "" && len(batch) > 0 {
+				firstVideoTitle = batch[0].Title
+			}
+			onBatch(batch)
+		}
+
+		total, err := f.fetchPlaylist(ctx, src.ID, maxItems, wrappedOnBatch)
 		if err != nil {
 			// A "watch?v=...&list=..." URL can point at a playlist we have no
 			// way to read via API key — e.g. YouTube's own per-user "Liked
@@ -105,39 +123,78 @@ func (f *Fetcher) FetchAll(ctx context.Context, src *Source, onBatch func([]Vide
 			// we still have the seed video from the URL, fall back to just
 			// importing that one video instead of failing the whole import.
 			if src.VideoID != "" && isPlaylistNotFound(err) {
-				return f.fetchSeedVideo(ctx, src.VideoID, onBatch)
+				seedTitle, n, seedErr := f.fetchSeedVideo(ctx, src.VideoID, onBatch)
+				if title == "" {
+					title = seedTitle
+				}
+				return title, n, seedErr
 			}
-			return total, err
+			return title, total, err
 		}
 		if src.VideoID != "" {
-			n, err := f.fetchSeedVideo(ctx, src.VideoID, onBatch)
+			seedTitle, n, err := f.fetchSeedVideo(ctx, src.VideoID, onBatch)
 			total += n
+			if isMix && seedTitle != "" {
+				title = "Mix: " + seedTitle
+			}
 			if err != nil {
-				return total, err
+				return title, total, err
 			}
 		}
-		return total, nil
+		if isMix && title == "" {
+			if plTitle := f.fetchPlaylistTitle(ctx, src.ID); plTitle != "" {
+				title = plTitle
+			} else if firstVideoTitle != "" {
+				title = "Mix: " + firstVideoTitle
+			}
+		}
+		return title, total, nil
 	}
-	playlistID, err := f.channelUploadsPlaylist(ctx, src.ID)
+	playlistID, channelTitle, err := f.channelUploadsPlaylist(ctx, src.ID)
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
-	return f.fetchPlaylist(ctx, playlistID, 0, onBatch)
+	total, err := f.fetchPlaylist(ctx, playlistID, 0, onBatch)
+	return channelTitle, total, err
 }
 
 // fetchSeedVideo fetches the "watch?v=..." video that accompanied a playlist
 // URL and reports it through onBatch, same as a playlist item would be.
-func (f *Fetcher) fetchSeedVideo(ctx context.Context, videoID string, onBatch func([]VideoItem)) (int, error) {
+func (f *Fetcher) fetchSeedVideo(ctx context.Context, videoID string, onBatch func([]VideoItem)) (string, int, error) {
 	titles, err := f.FetchVideosInfo(ctx, []string{videoID})
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
 	title, ok := titles[videoID]
 	if !ok {
-		return 0, nil
+		return "", 0, nil
 	}
 	onBatch([]VideoItem{{YoutubeID: videoID, Title: title}})
-	return 1, nil
+	return title, 1, nil
+}
+
+func (f *Fetcher) fetchPlaylistTitle(ctx context.Context, playlistID string) string {
+	params := url.Values{
+		"part":   {"snippet"},
+		"id":     {playlistID},
+		"key":    {f.apiKey},
+		"fields": {"items/snippet/title"},
+	}
+	resp, err := f.get(ctx, f.BaseURL+"/playlists", params)
+	if err != nil {
+		return ""
+	}
+	var data struct {
+		Items []struct {
+			Snippet struct {
+				Title string `json:"title"`
+			} `json:"snippet"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(resp, &data); err != nil || len(data.Items) == 0 {
+		return ""
+	}
+	return data.Items[0].Snippet.Title
 }
 
 // FetchVideosInfo looks up titles for the given YouTube video IDs and
@@ -185,11 +242,11 @@ func (f *Fetcher) FetchVideosInfo(ctx context.Context, ids []string) (map[string
 	return titles, nil
 }
 
-func (f *Fetcher) channelUploadsPlaylist(ctx context.Context, channelID string) (string, error) {
+func (f *Fetcher) channelUploadsPlaylist(ctx context.Context, channelID string) (string, string, error) {
 	params := url.Values{
-		"part":   {"contentDetails"},
+		"part":   {"snippet,contentDetails"},
 		"key":    {f.apiKey},
-		"fields": {"items/contentDetails/relatedPlaylists/uploads"},
+		"fields": {"items(snippet/title,contentDetails/relatedPlaylists/uploads)"},
 	}
 
 	// handle @handle vs UCxxx
@@ -203,11 +260,14 @@ func (f *Fetcher) channelUploadsPlaylist(ctx context.Context, channelID string) 
 
 	resp, err := f.get(ctx, f.BaseURL+"/channels", params)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	var data struct {
 		Items []struct {
+			Snippet struct {
+				Title string `json:"title"`
+			} `json:"snippet"`
 			ContentDetails struct {
 				RelatedPlaylists struct {
 					Uploads string `json:"uploads"`
@@ -216,12 +276,12 @@ func (f *Fetcher) channelUploadsPlaylist(ctx context.Context, channelID string) 
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(resp, &data); err != nil {
-		return "", fmt.Errorf("parse channels response: %w", err)
+		return "", "", fmt.Errorf("parse channels response: %w", err)
 	}
 	if len(data.Items) == 0 {
-		return "", fmt.Errorf("channel not found: %s", channelID)
+		return "", "", fmt.Errorf("channel not found: %s", channelID)
 	}
-	return data.Items[0].ContentDetails.RelatedPlaylists.Uploads, nil
+	return data.Items[0].ContentDetails.RelatedPlaylists.Uploads, data.Items[0].Snippet.Title, nil
 }
 
 func (f *Fetcher) fetchPlaylist(ctx context.Context, playlistID string, maxItems int, onBatch func([]VideoItem)) (int, error) {
@@ -380,13 +440,16 @@ func RunImport(ctx context.Context, database *sql.DB, fetcher *Fetcher, jobID in
 	}
 
 	imported := 0
-	_, fetchErr := fetcher.FetchAll(ctx, src, func(batch []VideoItem) {
+	title, _, fetchErr := fetcher.FetchAllWithTitle(ctx, src, func(batch []VideoItem) {
 		for _, item := range batch {
 			_ = dbpkg.UpsertVideo(database, item.YoutubeID, item.Title, categoryID)
 			imported++
 		}
 		_ = dbpkg.UpdateImportJobProgress(database, jobID, 0, imported)
 	})
+	if title != "" {
+		_ = dbpkg.UpdateImportJobTitle(database, jobID, title)
+	}
 
 	errMsg := ""
 	if fetchErr != nil {

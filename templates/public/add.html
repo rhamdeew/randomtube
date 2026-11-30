@@ -58,11 +58,12 @@
         <h2 class="subtitle">{{t .Lang "admin.import.history"}}</h2>
         {{if .Jobs}}
         <table class="table is-fullwidth is-striped is-size-7">
-            <thead><tr><th>#</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.import.imported"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th></tr></thead>
+            <thead><tr><th>#</th><th>{{t $.Lang "admin.import.job_title"}}</th><th>URL</th><th>{{t $.Lang "admin.common.status"}}</th><th>{{t $.Lang "admin.import.imported"}}</th><th>{{t $.Lang "admin.common.error"}}</th><th>{{t $.Lang "admin.common.date"}}</th><th>{{t $.Lang "admin.import.updated_at"}}</th></tr></thead>
             <tbody>
             {{range .Jobs}}
             <tr>
                 <td>{{.ID}}</td>
+                <td title="{{.Title}}">{{if .Title}}{{truncate .Title 40}}{{else}}—{{end}}</td>
                 <td title="{{.URL}}">{{truncate .URL 40}}</td>
                 <td>
                     {{if eq .Status "done"}}<span class="tag is-success">done</span>
@@ -73,6 +74,7 @@
                 <td>{{.Imported}}{{if .Total}} / {{.Total}}{{end}}</td>
                 <td class="has-text-danger">{{.Error}}</td>
                 <td>{{.CreatedAt}}</td>
+                <td>{{.UpdatedAt}}</td>
             </tr>
             {{end}}
             </tbody>

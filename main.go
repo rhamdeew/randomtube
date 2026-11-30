@@ -173,6 +173,7 @@ func adminRouter(adm *handlers.AdminHandler) http.Handler {
 	mux.HandleFunc("GET /admin/import", adm.ImportForm)
 	mux.HandleFunc("POST /admin/import", adm.ImportSubmit)
 	mux.HandleFunc("GET /admin/import/job/{id}", adm.ImportJobStatus)
+	mux.HandleFunc("POST /admin/import/job/{id}/rerun", adm.ImportRerun)
 	return mux
 }
 

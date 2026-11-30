@@ -598,3 +598,68 @@ func TestAdminVideoAction_Enable_ClearsReportHistory(t *testing.T) {
 		t.Errorf("expected report history cleared after manual re-enable, got %d reports", count)
 	}
 }
+
+func TestAdminImportRerun_UpdatesExistingJob(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/playlistItems"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Track 1","resourceId":{"videoId":"vid1"}}}]}`))
+		case strings.Contains(r.URL.Path, "/playlists"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Updated Playlist Title"}}]}`))
+		case strings.Contains(r.URL.Path, "/videos"):
+			_, _ = w.Write([]byte(`{"items":[{"id":"vid1","snippet":{"title":"Track 1"}}]}`))
+		}
+	}))
+	defer server.Close()
+
+	fetcher := youtube.New("test-key")
+	fetcher.BaseURL = server.URL
+
+	database := newTestDB(t)
+	jobID, err := db.CreateImportJob(database, "https://www.youtube.com/playlist?list=PL123", nil)
+	if err != nil {
+		t.Fatalf("CreateImportJob: %v", err)
+	}
+	if err := db.FinishImportJob(database, jobID, ""); err != nil {
+		t.Fatalf("FinishImportJob: %v", err)
+	}
+
+	tmpl := newTestTemplates(t)
+	store := middleware.NewSessionStore("test-secret")
+	h := handlers.NewAdminHandler(database, tmpl, store, fetcher)
+
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/admin/import/job/%d/rerun", jobID), nil)
+	req.SetPathValue("id", fmt.Sprint(jobID))
+	w := httptest.NewRecorder()
+	h.ImportRerun(w, req)
+
+	if w.Result().StatusCode != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect, got %d", w.Result().StatusCode)
+	}
+	if loc := w.Result().Header.Get("Location"); loc != fmt.Sprintf("/admin/import?job=%d", jobID) {
+		t.Errorf("Location = %q, want %q", loc, fmt.Sprintf("/admin/import?job=%d", jobID))
+	}
+
+	// Wait briefly for the background goroutine to complete against the local test server.
+	var job *db.ImportJob
+	for i := 0; i < 50; i++ {
+		job, _ = db.GetImportJob(database, jobID)
+		if job != nil && job.Status == "done" {
+			break
+		}
+		// yield / poll status endpoint
+		statusReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/admin/import/job/%d", jobID), nil)
+		statusReq.SetPathValue("id", fmt.Sprint(jobID))
+		statusW := httptest.NewRecorder()
+		h.ImportJobStatus(statusW, statusReq)
+	}
+
+	job, err = db.GetImportJob(database, jobID)
+	if err != nil || job == nil {
+		t.Fatalf("GetImportJob: %v", err)
+	}
+	if job.Title != "Updated Playlist Title" {
+		t.Errorf("job.Title = %q, want %q", job.Title, "Updated Playlist Title")
+	}
+}

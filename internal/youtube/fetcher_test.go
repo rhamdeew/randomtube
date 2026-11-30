@@ -285,3 +285,113 @@ func TestFetchVideosInfo_ExistingAndMissing(t *testing.T) {
 		t.Error("expected missing1 to be absent from titles")
 	}
 }
+
+func TestFetchAllWithTitle_RegularPlaylist(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/playlistItems"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Track 1","resourceId":{"videoId":"vid1"}}}]}`))
+		case strings.Contains(r.URL.Path, "/playlists"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Chill Synthwave"}}]}`))
+		case strings.Contains(r.URL.Path, "/videos"):
+			_, _ = w.Write([]byte(`{"items":[{"id":"vid1","snippet":{"title":"Track 1"}}]}`))
+		}
+	}))
+	defer server.Close()
+
+	f := youtube.New("test-key")
+	f.BaseURL = server.URL
+
+	src, err := youtube.ParseURL("https://www.youtube.com/playlist?list=PLsynth123")
+	if err != nil {
+		t.Fatalf("ParseURL: %v", err)
+	}
+
+	title, total, err := f.FetchAllWithTitle(context.Background(), src, func([]youtube.VideoItem) {})
+	if err != nil {
+		t.Fatalf("FetchAllWithTitle: %v", err)
+	}
+	if total != 1 {
+		t.Errorf("total = %d, want 1", total)
+	}
+	if title != "Chill Synthwave" {
+		t.Errorf("title = %q, want %q", title, "Chill Synthwave")
+	}
+}
+
+func TestFetchAllWithTitle_MixPlaylist_UsesSeedVideoTitle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/playlistItems"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Other Song","resourceId":{"videoId":"vid2"}}}]}`))
+		case strings.Contains(r.URL.Path, "/videos"):
+			titles := map[string]string{
+				"UBS4Gi1y": "Daft Punk - Get Lucky",
+				"vid2":     "Other Song",
+			}
+			var items []string
+			for _, id := range strings.Split(r.URL.Query().Get("id"), ",") {
+				if title, ok := titles[id]; ok {
+					items = append(items, `{"id":"`+id+`","snippet":{"title":"`+title+`"}}`)
+				}
+			}
+			_, _ = w.Write([]byte(`{"items":[` + strings.Join(items, ",") + `]}`))
+		}
+	}))
+	defer server.Close()
+
+	f := youtube.New("test-key")
+	f.BaseURL = server.URL
+
+	src, err := youtube.ParseURL("https://www.youtube.com/watch?v=UBS4Gi1y&list=RDUBS4Gi1y")
+	if err != nil {
+		t.Fatalf("ParseURL: %v", err)
+	}
+
+	title, total, err := f.FetchAllWithTitle(context.Background(), src, func([]youtube.VideoItem) {})
+	if err != nil {
+		t.Fatalf("FetchAllWithTitle: %v", err)
+	}
+	if total != 2 {
+		t.Errorf("total = %d, want 2", total)
+	}
+	if title != "Mix: Daft Punk - Get Lucky" {
+		t.Errorf("title = %q, want %q", title, "Mix: Daft Punk - Get Lucky")
+	}
+}
+
+func TestFetchAllWithTitle_Channel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/channels"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Boiler Room"},"contentDetails":{"relatedPlaylists":{"uploads":"UU123"}}}]}`))
+		case strings.Contains(r.URL.Path, "/playlistItems"):
+			_, _ = w.Write([]byte(`{"items":[{"snippet":{"title":"Set 1","resourceId":{"videoId":"vid1"}}}]}`))
+		case strings.Contains(r.URL.Path, "/videos"):
+			_, _ = w.Write([]byte(`{"items":[{"id":"vid1","snippet":{"title":"Set 1"}}]}`))
+		}
+	}))
+	defer server.Close()
+
+	f := youtube.New("test-key")
+	f.BaseURL = server.URL
+
+	src, err := youtube.ParseURL("https://www.youtube.com/@boilerroom")
+	if err != nil {
+		t.Fatalf("ParseURL: %v", err)
+	}
+
+	title, total, err := f.FetchAllWithTitle(context.Background(), src, func([]youtube.VideoItem) {})
+	if err != nil {
+		t.Fatalf("FetchAllWithTitle: %v", err)
+	}
+	if total != 1 {
+		t.Errorf("total = %d, want 1", total)
+	}
+	if title != "Boiler Room" {
+		t.Errorf("title = %q, want %q", title, "Boiler Room")
+	}
+}

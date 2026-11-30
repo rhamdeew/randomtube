@@ -391,6 +391,48 @@ func (h *AdminHandler) ImportSubmit(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fmt.Sprintf("/admin/import?job=%d", jobID), http.StatusSeeOther)
 }
 
+func (h *AdminHandler) ImportRerun(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		return
+	}
+	if h.fetcher == nil {
+		http.Redirect(w, r, "/admin/import?error=no_api_key", http.StatusSeeOther)
+		return
+	}
+
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		return
+	}
+
+	job, err := db.GetImportJob(h.db, id)
+	if err != nil || job == nil {
+		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		return
+	}
+	if job.Status == "running" {
+		http.Redirect(w, r, fmt.Sprintf("/admin/import?job=%d", job.ID), http.StatusSeeOther)
+		return
+	}
+
+	var catID *int64
+	if job.CategoryID.Valid {
+		cid := job.CategoryID.Int64
+		catID = &cid
+	}
+
+	if err := db.SetImportJobRunning(h.db, job.ID); err != nil {
+		http.Redirect(w, r, "/admin/import?error=db", http.StatusSeeOther)
+		return
+	}
+
+	go youtube.RunImport(context.Background(), h.db, h.fetcher, job.ID, job.URL, catID)
+
+	http.Redirect(w, r, fmt.Sprintf("/admin/import?job=%d", job.ID), http.StatusSeeOther)
+}
+
 func (h *AdminHandler) ImportJobStatus(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	job, err := db.GetImportJob(h.db, id)
@@ -400,11 +442,13 @@ func (h *AdminHandler) ImportJobStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"id":       job.ID,
-		"status":   job.Status,
-		"total":    job.Total,
-		"imported": job.Imported,
-		"error":    job.Error,
+		"id":         job.ID,
+		"title":      job.Title,
+		"status":     job.Status,
+		"total":      job.Total,
+		"imported":   job.Imported,
+		"error":      job.Error,
+		"updated_at": job.UpdatedAt,
 	})
 }
 

@@ -25,5 +25,15 @@ func Open(path string) (*sql.DB, error) {
 	                     SELECT id, category_id FROM videos WHERE category_id IS NOT NULL`); err != nil {
 		return nil, fmt.Errorf("migrate video categories: %w", err)
 	}
+	// Migrate existing import_jobs table to add title column (idempotent).
+	var hasTitleCol int
+	if err = db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('import_jobs') WHERE name = 'title'`).Scan(&hasTitleCol); err != nil {
+		return nil, fmt.Errorf("check import_jobs title column: %w", err)
+	}
+	if hasTitleCol == 0 {
+		if _, err = db.Exec(`ALTER TABLE import_jobs ADD COLUMN title TEXT NOT NULL DEFAULT ''`); err != nil {
+			return nil, fmt.Errorf("migrate import_jobs title: %w", err)
+		}
+	}
 	return db, nil
 }
