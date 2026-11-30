@@ -1,20 +1,22 @@
 {{define "content"}}
 <h1 class="title">{{t .Lang "admin.import.title"}}</h1>
 
-<div class="columns">
-    <div class="column is-4">
-        <div class="box">
-            <p class="is-size-7 mb-3">
-                {{t .Lang "admin.import.description"}}<br>
-                {{t .Lang "admin.import.examples"}} <code>https://www.youtube.com/@channelname</code>, <code>https://www.youtube.com/playlist?list=PLxxx</code>
-            </p>
-            <form method="post" action="/admin/import">
+<div class="box">
+    <p class="is-size-7 mb-3">
+        {{t .Lang "admin.import.description"}}<br>
+        {{t .Lang "admin.import.examples"}} <code>https://www.youtube.com/@channelname</code>, <code>https://www.youtube.com/playlist?list=PLxxx</code>
+    </p>
+    <form method="post" action="/admin/import">
+        <div class="columns is-align-items-flex-end">
+            <div class="column">
                 <div class="field">
                     <label class="label is-small">{{t $.Lang "admin.import.url_label"}}</label>
                     <div class="control">
                         <input class="input" type="text" name="url" placeholder="https://www.youtube.com/@..." required autofocus>
                     </div>
                 </div>
+            </div>
+            <div class="column is-3">
                 <div class="field">
                     <label class="label is-small">{{t $.Lang "admin.import.category_label"}}</label>
                     <div class="control">
@@ -28,13 +30,17 @@
                         </div>
                     </div>
                 </div>
+            </div>
+            <div class="column is-narrow">
                 <div class="field">
                     <button class="button is-primary" type="submit">{{t $.Lang "admin.import.submit"}}</button>
                 </div>
-            </form>
+            </div>
         </div>
-    </div>
-    <div class="column is-8">
+    </form>
+</div>
+
+<div>
         <h2 class="subtitle">{{t .Lang "admin.import.history"}}</h2>
         {{if .Jobs}}
         <table class="table is-fullwidth is-striped is-size-7">
@@ -58,6 +64,7 @@
                 <td>{{.UpdatedAt}}</td>
                 <td>
                     <form method="post" action="/admin/import/job/{{.ID}}/rerun">
+                        <input type="hidden" name="page" value="{{$.Page}}">
                         <button class="button is-small is-info is-light" type="submit" {{if eq .Status "running"}}disabled{{end}}>{{t $.Lang "admin.import.rerun"}}</button>
                     </form>
                 </td>
@@ -65,9 +72,23 @@
             {{end}}
             </tbody>
         </table>
+        {{if gt .Pages 1}}
+        <nav class="pagination is-small" role="navigation">
+            <ul class="pagination-list">
+                {{range paginate .Pages .Page}}
+                <li>
+                    {{if eq . $.Page}}
+                    <a class="pagination-link is-current">{{.}}</a>
+                    {{else}}
+                    <a class="pagination-link" href="?page={{.}}">{{.}}</a>
+                    {{end}}
+                </li>
+                {{end}}
+            </ul>
+        </nav>
+        {{end}}
         {{else}}
         <p>{{t $.Lang "admin.import.none"}}</p>
         {{end}}
-    </div>
 </div>
 {{end}}

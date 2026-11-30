@@ -348,12 +348,40 @@ func (h *AdminHandler) CategoryDelete(w http.ResponseWriter, r *http.Request) {
 // --- Import ---
 
 func (h *AdminHandler) ImportForm(w http.ResponseWriter, r *http.Request) {
+	const perPage = 50
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	total, _ := db.CountImportJobs(h.db)
+	pages := (total + perPage - 1) / perPage
+	if pages > 0 && page > pages {
+		page = pages
+	}
 	cats, _ := db.ListCategories(h.db)
-	jobs, _ := db.ListImportJobs(h.db)
+	jobs, _ := db.ListImportJobsPage(h.db, page, perPage)
 	h.tmpl.Render(w, r, "admin/import.html", map[string]any{
 		"Categories": cats,
 		"Jobs":       jobs,
+		"Page":       page,
+		"Pages":      pages,
 	})
+}
+
+// importRedirect builds an /admin/import URL that preserves the list page.
+func importRedirect(r *http.Request, query string) string {
+	u := "/admin/import"
+	params := []string{}
+	if query != "" {
+		params = append(params, query)
+	}
+	if p, err := strconv.Atoi(r.FormValue("page")); err == nil && p > 1 {
+		params = append(params, fmt.Sprintf("page=%d", p))
+	}
+	if len(params) > 0 {
+		u += "?" + strings.Join(params, "&")
+	}
+	return u
 }
 
 func (h *AdminHandler) ImportSubmit(w http.ResponseWriter, r *http.Request) {
@@ -393,27 +421,27 @@ func (h *AdminHandler) ImportSubmit(w http.ResponseWriter, r *http.Request) {
 
 func (h *AdminHandler) ImportRerun(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, ""), http.StatusSeeOther)
 		return
 	}
 	if h.fetcher == nil {
-		http.Redirect(w, r, "/admin/import?error=no_api_key", http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, "error=no_api_key"), http.StatusSeeOther)
 		return
 	}
 
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
-		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, ""), http.StatusSeeOther)
 		return
 	}
 
 	job, err := db.GetImportJob(h.db, id)
 	if err != nil || job == nil {
-		http.Redirect(w, r, "/admin/import", http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, ""), http.StatusSeeOther)
 		return
 	}
 	if job.Status == "running" {
-		http.Redirect(w, r, fmt.Sprintf("/admin/import?job=%d", job.ID), http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, fmt.Sprintf("job=%d", job.ID)), http.StatusSeeOther)
 		return
 	}
 
@@ -424,13 +452,13 @@ func (h *AdminHandler) ImportRerun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := db.SetImportJobRunning(h.db, job.ID); err != nil {
-		http.Redirect(w, r, "/admin/import?error=db", http.StatusSeeOther)
+		http.Redirect(w, r, importRedirect(r, "error=db"), http.StatusSeeOther)
 		return
 	}
 
 	go youtube.RunImport(context.Background(), h.db, h.fetcher, job.ID, job.URL, catID)
 
-	http.Redirect(w, r, fmt.Sprintf("/admin/import?job=%d", job.ID), http.StatusSeeOther)
+	http.Redirect(w, r, importRedirect(r, fmt.Sprintf("job=%d", job.ID)), http.StatusSeeOther)
 }
 
 func (h *AdminHandler) ImportJobStatus(w http.ResponseWriter, r *http.Request) {

@@ -49,9 +49,28 @@ func GetImportJob(db *sql.DB, id int64) (*ImportJob, error) {
 }
 
 func ListImportJobs(db *sql.DB) ([]ImportJob, error) {
+	return ListImportJobsPage(db, 1, 50)
+}
+
+// CountImportJobs returns the total number of import jobs.
+func CountImportJobs(db *sql.DB) (int, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM import_jobs`).Scan(&n)
+	return n, err
+}
+
+// ListImportJobsPage returns one page of import jobs, newest first.
+func ListImportJobsPage(db *sql.DB, page, perPage int) ([]ImportJob, error) {
+	if perPage <= 0 {
+		perPage = 50
+	}
+	if page <= 0 {
+		page = 1
+	}
 	rows, err := db.Query(
 		`SELECT id, url, title, category_id, status, total, imported, error, created_at, updated_at
-		 FROM import_jobs ORDER BY id DESC LIMIT 50`,
+		 FROM import_jobs ORDER BY id DESC LIMIT ? OFFSET ?`,
+		perPage, (page-1)*perPage,
 	)
 	if err != nil {
 		return nil, err

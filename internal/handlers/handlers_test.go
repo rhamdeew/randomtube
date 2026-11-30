@@ -599,6 +599,31 @@ func TestAdminVideoAction_Enable_ClearsReportHistory(t *testing.T) {
 	}
 }
 
+func TestAdminImportRerun_PreservesPage(t *testing.T) {
+	database := newTestDB(t)
+	jobID, err := db.CreateImportJob(database, "https://www.youtube.com/playlist?list=PL123", nil)
+	if err != nil {
+		t.Fatalf("CreateImportJob: %v", err)
+	}
+	if err := db.SetImportJobRunning(database, jobID); err != nil {
+		t.Fatalf("SetImportJobRunning: %v", err)
+	}
+
+	h := handlers.NewAdminHandler(database, newTestTemplates(t), middleware.NewSessionStore("test-secret"), youtube.New("test-key"))
+
+	// Job is already running, so the handler redirects without starting a new import.
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/admin/import/job/%d/rerun", jobID), strings.NewReader("page=3"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetPathValue("id", fmt.Sprint(jobID))
+	w := httptest.NewRecorder()
+	h.ImportRerun(w, req)
+
+	want := fmt.Sprintf("/admin/import?job=%d&page=3", jobID)
+	if loc := w.Result().Header.Get("Location"); loc != want {
+		t.Errorf("Location = %q, want %q", loc, want)
+	}
+}
+
 func TestAdminImportRerun_UpdatesExistingJob(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

@@ -115,3 +115,33 @@ func TestImportJob_TitleAndRerun(t *testing.T) {
 		t.Errorf("Title should be preserved when rerun starts, got %q", job.Title)
 	}
 }
+
+func TestListImportJobsPage(t *testing.T) {
+	database := newTestDB(t)
+	for i := 0; i < 55; i++ {
+		if _, err := db.CreateImportJob(database, "https://www.youtube.com/@x", nil); err != nil {
+			t.Fatalf("CreateImportJob: %v", err)
+		}
+	}
+
+	n, err := db.CountImportJobs(database)
+	if err != nil || n != 55 {
+		t.Fatalf("CountImportJobs = %d, %v; want 55", n, err)
+	}
+
+	p1, err := db.ListImportJobsPage(database, 1, 50)
+	if err != nil {
+		t.Fatalf("ListImportJobsPage(1): %v", err)
+	}
+	if len(p1) != 50 || p1[0].ID != 55 {
+		t.Errorf("page 1: len=%d first=%d; want 50, 55", len(p1), p1[0].ID)
+	}
+
+	p2, err := db.ListImportJobsPage(database, 2, 50)
+	if err != nil {
+		t.Fatalf("ListImportJobsPage(2): %v", err)
+	}
+	if len(p2) != 5 || p2[0].ID != 5 || p2[4].ID != 1 {
+		t.Errorf("page 2: len=%d; want 5 jobs with IDs 5..1", len(p2))
+	}
+}
